@@ -34,13 +34,21 @@ Two findings shaped the design; both are measured, not guessed:
    alpha < 1 really is translucency.
 
 So, in the data stage, every tree/plant prototype gets two **hidden clone
-prototypes** with the same variation count: `ghosttrees-g-<name>` (translucent —
+prototypes** with the same variation count: `sgt-ghost-<name>` (translucent —
 trunk and leaves art moved into `overlay` with an alpha tint, 1×1 empty sprites in
-`trunk`/`leaves`) and `ghosttrees-h-<name>` (invisible — empty sprites, no shadow,
+`trunk`/`leaves`) and `sgt-hidden-<name>` (invisible — empty sprites, no shadow,
 no reflection). Clones never autoplace. The button swaps every tree entity between
 the three prototypes, carrying graphics variation, health, colour/stage/gray
 indices, plant growth (`tick_grown`) and deconstruction orders. The selftest
 verifies all of that survives, and that a whole-surface round trip loses zero trees.
+
+Two compatibility rules learned from the user's own modset (SE + Alien Biomes):
+clone names must not smuggle the substring "tree" into a name that lacked it
+(mods sweep `data.raw.tree` behind `string.find(name, "tree")` guards — Alien
+Biomes stamps `collision_mask` that way and Space Exploration then reads it
+unguarded), and every clone carries an explicit `collision_mask` so an unguarded
+`.collision_mask.layers` read can never hit nil. `dev\check-modset.ps1` replays
+the full real mods folder headlessly to catch this class of breakage.
 
 **The one consequence to know about:** while trees are ghosted/hidden they *are*
 clone entities. Removing the mod in that state deletes them with the save's next

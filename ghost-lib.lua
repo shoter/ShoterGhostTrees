@@ -17,6 +17,8 @@
 
 local M = {}
 
+local collision_mask_util = require("__core__.lualib.collision-mask-util")
+
 local EMPTY_PNG = "__core__/graphics/empty.png"
 local WHITE = { r = 1, g = 1, b = 1, a = 1 }
 
@@ -286,8 +288,14 @@ end
 -- and the control stage swaps entities between the three, carrying state.
 ---------------------------------------------------------------------------
 
-M.GHOST_PREFIX = "ghosttrees-g-"
-M.HIDDEN_PREFIX = "ghosttrees-h-"
+-- The prefixes must not contain the substring "tree": mods sweep data.raw.tree
+-- with `string.find(name, "tree")` guards (Alien Biomes stamps collision_mask
+-- like that, Space Exploration then reads it unguarded), and a prefix that
+-- matches would make a clone of e.g. "dead-grey-trunk" take a different code
+-- path than its base. With a neutral prefix the clone matches exactly the
+-- heuristics its base name matches.
+M.GHOST_PREFIX = "sgt-ghost-"
+M.HIDDEN_PREFIX = "sgt-hidden-"
 
 local function base_clone(proto, new_name)
   local clone = table.deepcopy(proto)
@@ -297,6 +305,9 @@ local function base_clone(proto, new_name)
   clone.hidden_in_factoriopedia = true
   clone.factoriopedia_alternative = proto.factoriopedia_alternative or proto.name
   clone.ghosttrees_skip = nil
+  -- Make the implicit type-default mask explicit, so a later mod's unguarded
+  -- `proto.collision_mask.layers` read can never hit nil on a clone.
+  clone.collision_mask = table.deepcopy(collision_mask_util.get_mask(proto))
   return clone
 end
 
@@ -304,7 +315,7 @@ end
 -- Returns ghost_proto, hidden_proto - or nil, reason.
 function M.make_clones(proto, opts)
   if proto.ghosttrees_skip then return nil, "opted out" end -- other mods may set this
-  if proto.name:sub(1, 11) == "ghosttrees-" then return nil, "own clone" end
+  if proto.name:sub(1, 4) == "sgt-" then return nil, "own clone" end
 
   if proto.variations then
     local n = #proto.variations
