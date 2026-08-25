@@ -50,3 +50,12 @@ the mod while they are active deletes those trees from the save.
   setting exists for Factorio 2.1+).
 - Shadows cannot be *faded*, only kept or removed (startup setting).
 - Mining/dying visuals: leaf and branch particles keep their normal colours.
+
+## Made with AI
+
+Most of this mod's code was written by Claude, Anthropic's AI, working under my
+direction - the design calls and the in-game testing are mine. It is not
+vibe-shipped, though: the mechanics are held to account by an automated test
+suite that drives the real game headlessly (clone prototypes, swap state
+carry-over, view-bubble behaviour, and a load of the full mod set), and every
+release has to pass it.
