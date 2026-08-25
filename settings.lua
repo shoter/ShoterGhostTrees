@@ -1,0 +1,71 @@
+data:extend({
+  -- startup: these shape the prototypes, so they need a game restart
+  {
+    type = "int-setting",
+    name = "ghosttrees-opacity",
+    setting_type = "startup",
+    default_value = 35,
+    minimum_value = 5,
+    maximum_value = 95,
+    order = "a",
+  },
+  {
+    type = "bool-setting",
+    name = "ghosttrees-keep-shadows",
+    setting_type = "startup",
+    default_value = true,
+    order = "b",
+  },
+  {
+    type = "string-setting",
+    name = "ghosttrees-dead-trees",
+    setting_type = "startup",
+    default_value = "translucent",
+    allowed_values = { "translucent", "hidden", "unchanged" },
+    order = "c",
+  },
+  {
+    type = "string-setting",
+    name = "ghosttrees-trunk",
+    setting_type = "startup",
+    default_value = "translucent",
+    allowed_values = { "translucent", "opaque" },
+    order = "d",
+  },
+  {
+    type = "string-setting",
+    name = "ghosttrees-leaf-colour",
+    setting_type = "startup",
+    default_value = "average",
+    allowed_values = { "average", "per-tree" },
+    order = "e",
+  },
+
+  -- runtime-global: changeable in a running game
+  {
+    type = "string-setting",
+    name = "ghosttrees-cycle",
+    setting_type = "runtime-global",
+    default_value = "normal-ghost-hidden",
+    allowed_values = { "normal-ghost-hidden", "normal-ghost", "normal-hidden" },
+    order = "a",
+  },
+  {
+    type = "int-setting",
+    name = "ghosttrees-trees-per-tick",
+    setting_type = "runtime-global",
+    default_value = 600,
+    minimum_value = 50,
+    maximum_value = 100000,
+    order = "b",
+  },
+  {
+    type = "int-setting",
+    name = "ghosttrees-recheck-minutes",
+    setting_type = "runtime-global",
+    default_value = 0,
+    minimum_value = 0,
+    maximum_value = 600,
+    order = "c",
+  },
+})

@@ -1,0 +1,14 @@
+{
+  "name": "ShoterGhostTrees",
+  "version": "1.0.0",
+  "title": "Shoter Ghost Trees",
+  "author": "Shoter",
+  "contact": "Steam shoter0",
+  "factorio_version": "2.0",
+  "dependencies": [
+    "base >= 2.0",
+    "? alien-biomes",
+    "? space-age"
+  ],
+  "description": "One toolbar button (or Ctrl+Shift+T) cycles every tree between normal, translucent and hidden. Works with trees from any mod; trees keep their health, colours, growth and deconstruction orders. Switch back to normal before uninstalling."
+}

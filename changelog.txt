@@ -1,0 +1,10 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-08-25
+  Features:
+    - Toolbar button and Ctrl+Shift+T cycle every tree between normal, translucent and hidden.
+    - Works on trees and plants from any mod; generated clone looks, no hand-drawn art.
+    - Swaps carry health, colour, stage, growth and deconstruction orders; nothing is lost.
+    - Startup settings for opacity, shadows, dead trees, trunk and leaf colour handling.
+    - Background sweep with configurable speed; new chunks, planted and built trees follow the current mode.
+    - /ghosttrees command and a remote interface ("ghosttrees": get_mode / set_mode).

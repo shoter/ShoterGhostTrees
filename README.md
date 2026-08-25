@@ -1,0 +1,114 @@
+# Shoter Ghost Trees
+
+A Factorio 2.0 mod. One toolbar button (or `Ctrl+Shift+T`) cycles **every tree on the
+map** between normal, translucent and hidden — for seeing what is actually behind the
+forest without deconstructing it.
+
+The player-facing description, as published on the mod portal, is in
+[dev/mod-portal-description.md](dev/mod-portal-description.md).
+
+## Status
+
+**Beta.** The swap mechanics are covered by a headless selftest against the real
+engine (vanilla + Space Age, and again with Alien Biomes); how the translucent look
+actually *renders* can only be judged in game, and the first in-game look is still
+pending.
+
+Most of the code was written by Claude, Anthropic's AI. The design calls and the
+in-game testing are mine.
+
+## How it works
+
+Two findings shaped the design; both are measured, not guessed:
+
+1. **A tree entity stores its graphics variation in 4 bits.** Writes of 17+ to
+   `LuaEntity.graphics_variation` wrap modulo 16 (measured on 2.0.77 by the
+   selftest's probe — every tree prototype, whatever its variation count). So the
+   obvious design — append translucent/invisible variation *sets* to each tree
+   prototype and flip an entity's variation index — cannot work. Vanilla's largest
+   tree has exactly 16 variations; now you know why.
+2. **The tree shader treats tint alpha as desaturation, not transparency**
+   ([posila](https://forums.factorio.com/viewtopic.php?p=547758#p547758)), so simply
+   tinting `trunk`/`leaves` yields a dark opaque tree. The `overlay` layer of a
+   TreeVariation is drawn as a *regular* sprite, where a premultiplied tint with
+   alpha < 1 really is translucency.
+
+So, in the data stage, every tree/plant prototype gets two **hidden clone
+prototypes** with the same variation count: `ghosttrees-g-<name>` (translucent —
+trunk and leaves art moved into `overlay` with an alpha tint, 1×1 empty sprites in
+`trunk`/`leaves`) and `ghosttrees-h-<name>` (invisible — empty sprites, no shadow,
+no reflection). Clones never autoplace. The button swaps every tree entity between
+the three prototypes, carrying graphics variation, health, colour/stage/gray
+indices, plant growth (`tick_grown`) and deconstruction orders. The selftest
+verifies all of that survives, and that a whole-surface round trip loses zero trees.
+
+**The one consequence to know about:** while trees are ghosted/hidden they *are*
+clone entities. Removing the mod in that state deletes them with the save's next
+load. Run `/ghosttrees normal` (or click the button back to normal) before
+uninstalling.
+
+## Requirements
+
+- Factorio **2.0** (works with Space Age; plants and agricultural towers are handled)
+- No dependencies. Optional-depends on `alien-biomes` and `space-age` only to load
+  after them.
+
+## Building
+
+```powershell
+.\build.ps1
+```
+
+Packs the mod into `dist/ShoterGhostTrees_<version>.zip`, reading the version from
+`info.json` and refusing to build if the name there disagrees with the zip it is
+about to write. `dev/`, `dist/`, `.claude/`, scripts and docs are left out.
+
+```powershell
+.\publish_local.ps1
+```
+
+Builds, clears any older copy out of `%APPDATA%\Factorio\mods`, and installs the new
+zip. It refuses to run while Factorio is open, because the running game holds its mod
+zips: pass `-Force` to override, `-ModsDir` to install somewhere else, or `-WhatIf` to
+see what it would do.
+
+## Tests
+
+```powershell
+.\dev\run-selftest.ps1                    # base + Space Age
+.\dev\run-selftest.ps1 -WithAlienBiomes   # + Alien Biomes from the real mods folder
+```
+
+Stages the repo with `dev/selftest.lua` wired in, then has a throwaway headless
+Factorio create a map — which runs the suite against the real engine, even while the
+game is open (the instance lock is moved with a custom config). See
+[dev/README.md](dev/README.md) for what is covered and what can only be judged by
+playing.
+
+## Layout
+
+| | |
+|---|---|
+| `control.lua` | control-stage aggregator; every event is wired up here |
+| `scripts/core.lua` | clone-name map and the state-carrying entity swap |
+| `ghost-lib.lua` | data-stage builders: translucent + hidden clone art, colours, frame bookkeeping |
+| `data.lua` | the shortcut (button) and its hotkey |
+| `data-final-fixes.lua` | clones every `tree`/`plant` prototype, emits the `mod-data` name map |
+| `settings.lua` | startup looks + runtime behaviour settings |
+| `dev/` | selftest, its runner, portal description; excluded from the zip |
+
+## Settings worth knowing
+
+- **Translucent tree opacity** (startup, default 35%).
+- **Dead and dry trees** — their single sprite may render through the tree shader on
+  some versions (dark instead of translucent); can be set to hidden or unchanged.
+- **Trunk when translucent** — "Opaque" is the fallback if a layered overlay ever
+  misbehaves.
+- **Leaf colour** — "Average" bakes the tree type's average leaf colour (reliable);
+  "Per tree" keeps individual colouring but needs the engine to multiply tints
+  (2.1+; on 2.0.x leaves come out opaque).
+- **Sweep speed** — swaps are heavier than the usual mod busywork; the default (600
+  trees/tick) clears a huge forest map in under a minute while staying smooth.
+- `/ghosttrees normal|ghost|hidden|resweep` and a remote interface
+  (`remote.call("ghosttrees", "set_mode", 0|1|2)`) exist for scripting — and for
+  setting everything back to normal before uninstalling.
