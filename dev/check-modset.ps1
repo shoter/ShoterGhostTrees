@@ -75,7 +75,22 @@ try {
             Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $stage $item.Name) -Force
         }
     }
-    Compress-Archive -Path $stage -DestinationPath (Join-Path $testMods "${ModName}_${Version}.zip") -Force
+    # forward-slash entry names, same as build.ps1 (Compress-Archive writes backslashes)
+    Add-Type -AssemblyName System.IO.Compression | Out-Null
+    Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
+    $stagingParent = Split-Path -Parent $stage
+    $archive = [System.IO.Compression.ZipFile]::Open((Join-Path $testMods "${ModName}_${Version}.zip"), [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in Get-ChildItem -LiteralPath $stage -Recurse -File) {
+            $rel = $file.FullName.Substring($stagingParent.Length).TrimStart('\', '/').Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, $file.FullName, $rel,
+                [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
 
     # ---- throwaway config moves the instance lock into $tmp ------------------
     $configPath = Join-Path $tmp 'fconfig.ini'

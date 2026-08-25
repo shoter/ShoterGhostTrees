@@ -138,7 +138,37 @@ try {
         Remove-Item -LiteralPath $zipPath -Force
     }
 
-    Compress-Archive -Path $stagingMod -DestinationPath $zipPath -CompressionLevel Optimal -Force
+    # Not Compress-Archive: it stores entry names with backslashes, which the
+    # ZIP spec forbids and the Factorio mod portal rejects ("Your ZIP archive
+    # is using Windows-style backslashes"). Write the entries ourselves with
+    # explicit forward-slash names.
+    Add-Type -AssemblyName System.IO.Compression | Out-Null
+    Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
+    $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in Get-ChildItem -LiteralPath $stagingMod -Recurse -File) {
+            $rel = $file.FullName.Substring($stagingRoot.Length).TrimStart('\', '/').Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, $file.FullName, $rel,
+                [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
+
+    # Belt and braces: no name field anywhere in the zip may contain a
+    # backslash. Checked on the raw bytes, because zip listers (Python
+    # included) silently normalise separators and hide the defect.
+    $bytes = [System.IO.File]::ReadAllBytes($zipPath)
+    $needle = [System.Text.Encoding]::UTF8.GetBytes("$ModName\")
+    for ($i = 0; $i -le $bytes.Length - $needle.Length; $i++) {
+        $hit = $true
+        for ($j = 0; $j -lt $needle.Length; $j++) {
+            if ($bytes[$i + $j] -ne $needle[$j]) { $hit = $false; break }
+        }
+        if ($hit) { throw "Backslash entry name found in $zipName - the archive would be rejected by the mod portal." }
+    }
 
     $sizeKb = [math]::Round((Get-Item -LiteralPath $zipPath).Length / 1KB, 1)
     Write-Host "Created dist/$zipName ($sizeKb KB)" -ForegroundColor Green
