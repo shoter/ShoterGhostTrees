@@ -1,19 +1,5 @@
 ---------------------------------------------------------------------------------------------------
-Version: 1.1.0
-Date: 2026-08-25
-  Changes:
-    - The effect is now per player and follows each player's view (camera centre + on-screen extent, map view included) instead of switching the whole map for everyone.
-    - The toggle, hotkey, /ghosttrees command and remote interface all act on the invoking player only.
-    - Cycle preference and range cap are now per-player settings; the whole-map re-check setting is gone.
-  Info:
-    - Tree looks are shared game state, so players standing inside someone's active view still see that area faded; the strongest requested look wins where views overlap.
----------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-08-25
   Features:
-    - Toolbar button and Ctrl+Shift+T cycle every tree between normal, translucent and hidden.
-    - Works on trees and plants from any mod; generated clone looks, no hand-drawn art.
-    - Swaps carry health, colour, stage, growth and deconstruction orders; nothing is lost.
-    - Startup settings for opacity, shadows, dead trees, trunk and leaf colour handling.
-    - Background sweep with configurable speed; new chunks, planted and built trees follow the current mode.
-    - /ghosttrees command and a remote interface ("ghosttrees": get_mode / set_mode).
+    - Initial version of the mod.
