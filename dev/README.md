@@ -71,8 +71,10 @@ Covered, against the real engine rather than our own tables:
   is a no-op when already in the right look;
 - swap state carry: graphics variation, health, tree colour/stage/gray indices,
   plant `tick_grown`, and deconstruction orders all survive the full cycle;
-- a whole-surface sweep to ghost and back touches >10k real map trees and
-  neither loses nor duplicates a single one (census by base name).
+- view-bubble semantics: the strongest covering view wins per tree, ring and
+  outside zones stay correct, refreshes are idempotent, and an empty view list
+  restores every tree (`bubbles.desired` / `bubbles.refresh_area`, driven with
+  synthetic bubble lists - no LuaPlayer needed).
 
 Two engine facts the suite originally *discovered* (the probe that found them
 lives in git history, commit the design pivoted in):
@@ -86,5 +88,7 @@ Not covered: **anything that draws**. `--create` produces a map with no player,
 so nothing is rendered headlessly. Whether the translucent clones actually look
 translucent (the tree-shader-vs-overlay reasoning in the top-level README), how
 35% opacity feels, whether shadows should stay — only the game with eyes on it
-answers that. The shortcut/hotkey path and the background sweep pacing are also
-only exercised in game.
+answers that. Also headless-untestable: the player plumbing around the bubbles -
+`--create` maps have no players, so view tracking (`player.zoom`,
+`display_resolution`, remote view following, the 10-tick poller, join/leave
+restore) only gets exercised in game. The bubble maths itself is covered.

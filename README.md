@@ -1,8 +1,9 @@
 # Shoter Ghost Trees
 
-A Factorio 2.0 mod. One toolbar button (or `Ctrl+Shift+T`) cycles **every tree on the
-map** between normal, translucent and hidden — for seeing what is actually behind the
-forest without deconstructing it.
+A Factorio 2.0 mod. A per-player toolbar button (or `Ctrl+Shift+T`) cycles the trees
+**in that player's view** between normal, translucent and hidden — for seeing what is
+actually behind the forest without deconstructing it. The effect follows the camera
+(map view included) and other players keep their own setting.
 
 The player-facing description, as published on the mod portal, is in
 [dev/mod-portal-description.md](dev/mod-portal-description.md).
@@ -37,10 +38,19 @@ So, in the data stage, every tree/plant prototype gets two **hidden clone
 prototypes** with the same variation count: `sgt-ghost-<name>` (translucent —
 trunk and leaves art moved into `overlay` with an alpha tint, 1×1 empty sprites in
 `trunk`/`leaves`) and `sgt-hidden-<name>` (invisible — empty sprites, no shadow,
-no reflection). Clones never autoplace. The button swaps every tree entity between
-the three prototypes, carrying graphics variation, health, colour/stage/gray
+no reflection). Clones never autoplace. The control stage swaps tree entities
+between the three prototypes, carrying graphics variation, health, colour/stage/gray
 indices, plant growth (`tick_grown`) and deconstruction orders. The selftest
-verifies all of that survives, and that a whole-surface round trip loses zero trees.
+verifies all of that survives and that refreshes restore every tree exactly.
+
+**Locality.** Tree looks are entities — shared, deterministic game state — so a
+truly per-client effect is impossible in Factorio. The honest approximation: each
+player who enables the effect carries a rectangular *view bubble* (camera centre +
+on-screen extent from `zoom`/`display_resolution`, capped by a per-player setting)
+and a 10-tick poller repaints trees as views move, resize or vanish. Where views
+overlap, the strongest look wins (hidden > translucent > normal); a player standing
+inside someone else's active view does see that area faded — there is no way around
+that, and the README says so rather than pretending otherwise.
 
 Two compatibility rules learned from the user's own modset (SE + Alien Biomes):
 clone names must not smuggle the substring "tree" into a name that lacked it
@@ -115,8 +125,10 @@ playing.
 - **Leaf colour** — "Average" bakes the tree type's average leaf colour (reliable);
   "Per tree" keeps individual colouring but needs the engine to multiply tints
   (2.1+; on 2.0.x leaves come out opaque).
-- **Sweep speed** — swaps are heavier than the usual mod busywork; the default (600
-  trees/tick) clears a huge forest map in under a minute while staying smooth.
-- `/ghosttrees normal|ghost|hidden|resweep` and a remote interface
-  (`remote.call("ghosttrees", "set_mode", 0|1|2)`) exist for scripting — and for
-  setting everything back to normal before uninstalling.
+- **Effect range cap** (per player, default 64 tiles) — the bubble matches what is
+  on screen, up to this half-extent; raise it if you play far zoomed out.
+- **Repair sweep speed** — pacing of `/ghosttrees resweep` and of the automatic
+  restore-everything sweep after mod updates.
+- `/ghosttrees normal|ghost|hidden` acts on your own view; `resweep` repairs the
+  whole map; `remote.call("ghosttrees", "set_mode", player_index, 0|1|2)` for
+  scripting. Turn your view off (and let others do the same) before uninstalling.

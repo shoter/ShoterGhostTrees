@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-08-25
+  Changes:
+    - The effect is now per player and follows each player's view (camera centre + on-screen extent, map view included) instead of switching the whole map for everyone.
+    - The toggle, hotkey, /ghosttrees command and remote interface all act on the invoking player only.
+    - Cycle preference and range cap are now per-player settings; the whole-map re-check setting is gone.
+  Info:
+    - Tree looks are shared game state, so players standing inside someone's active view still see that area faded; the strongest requested look wins where views overlap.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-08-25
   Features:

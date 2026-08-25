@@ -1,10 +1,11 @@
 -- THROWAWAY. Exercises the clone-swap machinery against a real engine
 -- headlessly: clone prototypes exist and never autoplace, apply() swaps
--- entities between the three looks carrying state, and whole-surface sweeps
--- round-trip without losing a tree. Run via `factorio --create`
+-- entities between the three looks carrying state, and view-bubble refreshes
+-- paint and restore exactly the covered trees. Run via `factorio --create`
 -- (dev/README.md), read the log, then unwire it.
 
 local core = require("scripts.core")
+local bubbles = require("scripts.bubbles")
 
 local selftest = {}
 
@@ -204,46 +205,87 @@ function selftest.run()
   bulk_report("variation, health, colour, stage, growth and orders survive", b_state)
 
   -----------------------------------------------------------------------
-  -- 4. whole-surface sweep round trip loses nothing
+  -- 4. view bubbles: strongest covering view wins, edges stay normal,
+  --    and an empty list restores everything
   -----------------------------------------------------------------------
-  local grid_names = {}
-  for _, candidate in ipairs({ "tree-01", "tree-05", "dry-tree", "dead-grey-trunk" }) do
-    if map[candidate] then grid_names[#grid_names + 1] = candidate end
+  local si = surface.index
+  local L = {
+    { surface_index = si, x = SPOT.x, y = SPOT.y, hw = 10, hh = 10, mode = 1 },
+    { surface_index = si, x = SPOT.x, y = SPOT.y, hw = 4, hh = 4, mode = 2 },
+    { surface_index = si + 99, x = SPOT.x, y = SPOT.y, hw = 50, hh = 50, mode = 2 },
+  }
+  check("desired: empty list means normal", bubbles.desired({}, si, SPOT.x, SPOT.y) == 0)
+  check("desired: inner hidden beats outer ghost", bubbles.desired(L, si, SPOT.x + 1, SPOT.y) == 2)
+  check("desired: ghost ring between the two", bubbles.desired(L, si, SPOT.x + 7, SPOT.y) == 1)
+  check("desired: outside every view is normal", bubbles.desired(L, si, SPOT.x + 30, SPOT.y) == 0)
+  check("desired: other-surface views ignored", bubbles.desired(L, si + 1, SPOT.x, SPOT.y) == 0)
+  check("intersects: box overlap test", bubbles.intersects(L[1],
+      { left_top = { x = SPOT.x + 9, y = SPOT.y }, right_bottom = { x = SPOT.x + 40, y = SPOT.y + 5 } })
+    and not bubbles.intersects(L[2],
+      { left_top = { x = SPOT.x + 9, y = SPOT.y }, right_bottom = { x = SPOT.x + 40, y = SPOT.y + 5 } }))
+
+  -- a row of trees through the nested views: centre / ring / outside
+  local row_names = {}
+  for _, candidate in ipairs({ "tree-01", "dry-tree", "dead-grey-trunk" }) do
+    if map[candidate] then row_names[#row_names + 1] = candidate end
   end
-  local planted = 0
-  for i, name in ipairs(grid_names) do
-    for j = 1, 6 do
-      local e = surface.create_entity({ name = name, position = { SPOT.x + j * 2, SPOT.y + i * 2 } })
-      if e then planted = planted + 1 end
+  local offsets = { 0, 7, 14 } -- hidden zone, ghost ring, outside
+  local want_mode = { 2, 1, 0 }
+  for i, name in ipairs(row_names) do
+    for j, off in ipairs(offsets) do
+      surface.create_entity({ name = name, position = { SPOT.x + off, SPOT.y + (i - 1) * 2 } })
     end
   end
-  line("planted %d trees for the sweep", planted)
 
-  local before_base = census(surface, map)
+  local box = { { SPOT.x - 16, SPOT.y - 16 }, { SPOT.x + 20, SPOT.y + 16 } }
+  bubbles.refresh_area(surface, box, L, map)
 
-  core.sweep_surface_sync(surface, core.MODE_GHOST, map)
-  local mid_base, mid_look = census(surface, map)
-  local total_mid = 0
-  for _, v in pairs(mid_base) do total_mid = total_mid + v end
-  check(string.format("ghost sweep leaves only the ghost look (%d trees)", total_mid),
-    total_mid > 0 and mid_look.base == 0 and mid_look.hidden == 0,
-    string.format("%d base, %d hidden remain", mid_look.base, mid_look.hidden))
+  local function look_at(x, y, base)
+    local entry = map[base]
+    local found = surface.find_entities_filtered({
+      area = { { x - 0.4, y - 0.4 }, { x + 0.4, y + 0.4 } }, type = core.TYPES,
+    })
+    for _, e in pairs(found) do
+      local rec = map[e.name]
+      if rec and rec.base == base then
+        if e.name == entry.base then return 0
+        elseif e.name == entry.ghost then return 1
+        else return 2 end
+      end
+    end
+    return nil
+  end
 
-  core.sweep_surface_sync(surface, core.MODE_NORMAL, map)
-  local after_base, after_look = census(surface, map)
-  check("normal sweep restores the base look", after_look.ghost == 0 and after_look.hidden == 0,
-    string.format("%d ghost, %d hidden remain", after_look.ghost, after_look.hidden))
-
-  local lost = {}
-  for base, n in pairs(before_base) do
-    if (after_base[base] or 0) ~= n then
-      lost[#lost + 1] = string.format("%s %d -> %d", base, n, after_base[base] or 0)
+  local b_zone = bulk()
+  for i, name in ipairs(row_names) do
+    for j, off in ipairs(offsets) do
+      local got = look_at(SPOT.x + off, SPOT.y + (i - 1) * 2, name)
+      bulk_check(b_zone, got == want_mode[j],
+        string.format("%s at +%d: look %s want %d", name, off, tostring(got), want_mode[j]))
     end
   end
-  for base, n in pairs(after_base) do
-    if not before_base[base] then lost[#lost + 1] = string.format("%s 0 -> %d", base, n) end
+  bulk_report("refresh_area paints each zone with the strongest view", b_zone)
+
+  bubbles.refresh_area(surface, box, L, map) -- idempotent second pass
+  local b_zone2 = bulk()
+  for i, name in ipairs(row_names) do
+    for j, off in ipairs(offsets) do
+      local got = look_at(SPOT.x + off, SPOT.y + (i - 1) * 2, name)
+      bulk_check(b_zone2, got == want_mode[j], name .. " changed on second pass")
+    end
   end
-  check("no tree lost or gained across the round trip", #lost == 0, table.concat(lost, "; "))
+  bulk_report("refresh_area is idempotent", b_zone2)
+
+  bubbles.refresh_area(surface, box, {}, map) -- no views -> everything normal
+  local b_off = bulk()
+  for i, name in ipairs(row_names) do
+    for j, off in ipairs(offsets) do
+      local got = look_at(SPOT.x + off, SPOT.y + (i - 1) * 2, name)
+      bulk_check(b_off, got == 0,
+        string.format("%s at +%d still look %s", name, off, tostring(got)))
+    end
+  end
+  bulk_report("empty view list restores every tree", b_off)
 
   -----------------------------------------------------------------------
   line("=== done: %d passed, %d failed ===", passed, failed)

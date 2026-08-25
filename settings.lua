@@ -1,10 +1,10 @@
 data:extend({
-  -- startup: these shape the prototypes, so they need a game restart
+  -- startup: these shape the clone prototypes, so they need a game restart
   {
     type = "int-setting",
     name = "ghosttrees-opacity",
     setting_type = "startup",
-    default_value = 35,
+    default_value = 45,
     minimum_value = 5,
     maximum_value = 95,
     order = "a",
@@ -41,15 +41,26 @@ data:extend({
     order = "e",
   },
 
-  -- runtime-global: changeable in a running game
+  -- per player: each player's own view bubble
+  {
+    type = "int-setting",
+    name = "ghosttrees-radius",
+    setting_type = "runtime-per-user",
+    default_value = 64,
+    minimum_value = 16,
+    maximum_value = 300,
+    order = "a",
+  },
   {
     type = "string-setting",
     name = "ghosttrees-cycle",
-    setting_type = "runtime-global",
+    setting_type = "runtime-per-user",
     default_value = "normal-ghost-hidden",
     allowed_values = { "normal-ghost-hidden", "normal-ghost", "normal-hidden" },
-    order = "a",
+    order = "b",
   },
+
+  -- global: pacing of the restore-everything repair sweep
   {
     type = "int-setting",
     name = "ghosttrees-trees-per-tick",
@@ -57,15 +68,6 @@ data:extend({
     default_value = 600,
     minimum_value = 50,
     maximum_value = 100000,
-    order = "b",
-  },
-  {
-    type = "int-setting",
-    name = "ghosttrees-recheck-minutes",
-    setting_type = "runtime-global",
-    default_value = 0,
-    minimum_value = 0,
-    maximum_value = 600,
-    order = "c",
+    order = "a",
   },
 })
